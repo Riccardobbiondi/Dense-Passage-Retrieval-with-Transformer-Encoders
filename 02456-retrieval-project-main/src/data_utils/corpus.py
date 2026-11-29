@@ -45,15 +45,17 @@ def make_query(dataset_name, split, row_number, row_content, text_to_id):
 
 
     doc_ids = []
-    for text in query_text:
-        if text.strip():
-            if text not in text_to_id:
-                doc_id = text_to_id[text]
-            else:
-                raise ValueError(f"Text not found in catalog for query: {query_id}")
 
-    if doc_id not in doc_ids:
-        doc_ids.append(doc_id)
+    for text in query_text:
+        if not text.strip():
+            continue
+
+        if text not in text_to_id:
+            raise ValueError(f"Text not found in catalog for query: {query_id}")
+
+        doc_id = text_to_id[text]
+        if doc_id not in doc_ids:
+            doc_ids.append(doc_id)
     
     if not doc_ids:
         return None
@@ -232,4 +234,32 @@ class Corpus:
             self.ds[key] = self.ds[key].add_column('document_id', document_ids)
 
         return relevant_document_ids """
-            
+
+def get_passages(corpus: Corpus) -> dict[str, str]:
+        return corpus.passages
+
+def get_queries(corpus: Corpus, split: str) -> list[Query]:
+    if split not in corpus.ds:
+        raise ValueError(f"Split {split} not found in dataset. Available splits: {list(corpus.ds)}")
+
+    columns = ['question', 'query_id', 'document_id']
+    rows = corpus.ds[split].select_columns(columns)
+    queries = []
+
+    for row in rows:
+        query = Query(row['question'], row['query_id'], row['document_id'])
+        queries.append(query)
+
+    return queries
+
+
+def get_train_pairs(corpus: Corpus) -> list[tuple[str, str, str, str]]:
+    train_pairs = []
+    passages = get_passages(corpus)
+
+    for query in get_queries(corpus, 'train'):
+        for doc_id in query.relevant_document_ids:
+            passage_text = passages[doc_id]
+            train_pairs.append((query.id, query.text, doc_id, passage_text))
+
+    return train_pairs

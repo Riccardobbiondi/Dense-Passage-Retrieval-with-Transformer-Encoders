@@ -2,11 +2,26 @@ from src.data_utils.document import Document
 from src.retrievers.base_retriever import Retriever
 import numpy as np
 from scipy.sparse import lil_matrix
+import re
+from collections import Counter
+from math import log
+
+
+
 
 
 class TFIDF(Retriever):
     def __init__(self, documents: list[dict] = None, index_path: str = None) -> None:
         super(TFIDF, self).__init__(documents, index_path)
+
+        self.df = Counter()
+        self.document_lengths = {}
+
+        for document in self.index.GetDocuments():
+            counts = self.GetDocumentTermCounts(document)
+            self.df.update(counts.keys())
+            self.document_lengths[document] = sum(counts.values())
+
         self.corpus_vocabulary = self.GetCorpusVocabulary()
         self.idf = self.GetInverseDocumentFrequencies()
 
@@ -18,48 +33,81 @@ class TFIDF(Retriever):
         """
         Remove unwanted charatcters from text and lowercase
         """
-        raise NotImplementedError()
+        output = re.findall(r'[^\W_]+', text.lower())
+
+        return output
         
     def GetQueryVocabulary(self, query: str) -> list[str]:
         """
         Returns all unique words in a query
         """
-        raise NotImplementedError()
+        output = list(dict.fromkeys(self.PreprocessText(query)))
+
+        return output
 
     def GetDocumentVocabulary(self, document: Document) -> list[str]:
         """
         Returns all unique words in a document
         """
-        raise NotImplementedError()
+        output = self.GetQueryVocabulary(document.GetText())
+        return output
     
     def GetCorpusVocabulary(self) -> set[str]:
         """
         Returns all unique words in ALL documents.
         """
         # Use map function for more efficient processing
-        processed_texts = map(lambda doc: set(self.PreprocessText(doc.GetText())), self.index.GetDocuments())
-        corpus_vocabulary = set().union(*processed_texts)
+        """ processed_texts = map(lambda doc: set(self.PreprocessText(doc.GetText())), self.index.GetDocuments())
+        corpus_vocabulary = set().union(*processed_texts) """
+
+        corpus_vocabulary = set(self.df)
+
         return corpus_vocabulary
 
     def GetDocumentFrequencies(self) -> dict[str, int]:
         """
         Returns a dict with terms and counts of how many documents the term occurs in (counted once per document).
         """
-        raise NotImplementedError()
+        output = dict(self.df)
+        return output
+    
+
+    def _document_weights(self, counts: Counter) -> dict[str, float]:
+        weights = {}
+        max_freq = max(counts.values(), default=1)
+
+        for term, count in counts.items():
+            tf = count / max_freq
+            idf = self.idf[term]
+            weights[term] = tf * idf
+
+        return weights
+    
        
     
     def GetInverseDocumentFrequencies(self) -> dict[str, float]:
         """
         Returns a dict with terms and their corresponding inverse document frequencies.
         """
-        raise NotImplementedError()
-    
-    
-    def GetDocumentTermCounts(self, document: Document):
+        n_documents = len(self.index.GetDocuments())
+        idf = {}
+
+        for term, docs_with_term in self.df.items():
+            idf[term] = log(n_documents / docs_with_term)
+
+        return idf
+
+
+
+
+
+    def GetDocumentTermCounts(self, document: Document) -> Counter:
         """
         Returns a dict on the form {term: num_occurences} for an input Document.
         """
-        raise NotImplementedError()
+        output = Counter(self.PreprocessText(document.GetText()))
+        return output
+
 
     def GetDocumentsTFIDFVectors(self):
         """
@@ -73,8 +121,15 @@ class TFIDF(Retriever):
         n_terms = len(self.corpus_vocabulary)
         tfidf_matrix = lil_matrix((n_documents, n_terms), dtype=np.float32)
 
-        # TODO: Add tf-idf code
-        
+        for doc_idx, document in enumerate(self.index.GetDocuments()):
+            counts = self.GetDocumentTermCounts(document)
+            weights = self._document_weights(counts)
+
+            for term, weight in weights.items():
+                if weight != 0:
+                    term_idx = self.term_to_index[term]
+                    tfidf_matrix[doc_idx, term_idx] = weight
+            
         return tfidf_matrix.tocsr()   # Convert to CSR format for efficient row slicing
     
     def QueryToVector(self, queries: list[str]):
@@ -88,7 +143,12 @@ class TFIDF(Retriever):
         """
         query_vector = lil_matrix((len(queries), len(self.corpus_vocabulary)), dtype=np.float32)
 
-        # TODO: add code
+        for query_idx, query in enumerate(queries):
+            counts = Counter(self.PreprocessText(query))
+            for term, count in counts.items():
+                if term in self.term_to_index:
+                    term_idx = self.term_to_index[term]
+                    query_vector[query_idx, term_idx] = count
 
         return query_vector.tocsr()
 
