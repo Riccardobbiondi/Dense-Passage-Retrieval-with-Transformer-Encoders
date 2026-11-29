@@ -9,6 +9,7 @@ from src.evaluation.metrics import Evaluate
 def main(cfg):
     ### Load a dataset
     corpus = Corpus(dataset_name=cfg.dataset.name, base_dir=f'{cfg.base_path}/retrieval_data')
+    
     ### Prepare queries
     train_queries = [Query(corpus.train['question'][idx], 
                            id=corpus.train['query_id'][idx], 
