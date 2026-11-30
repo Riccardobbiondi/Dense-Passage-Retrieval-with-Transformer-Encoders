@@ -1,0 +1,15 @@
+defaults:
+  - _self_
+  - dataset: fiqa
+  - retriever: dpr
+  - model: encoder
+
+device: cuda      # falls back to CPU
+base_path: "."
+top_k: 10
+
+hydra:
+  run:
+    dir: "outputs/dpr/${dataset.name}/${model.name}_${model.pooling_type}"
+  job:
+    chdir: false

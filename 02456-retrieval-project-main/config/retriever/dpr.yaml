@@ -1,1 +1,45 @@
 method: "dpr"
+
+# Tokenisation
+# pretrained weights are not used, just the tokenizer
+tokenizer_name: "bert-base-uncased"
+max_query_len: 64
+max_passage_len: 256
+
+# Optimisation
+lr: 0.0005                # 1e-4 (a fine-tuning rate) learned too slowly
+batch_size: 64            # the number of in-batch negatives + 1
+epochs: 10
+warmup_ratio: 0.1         # fraction of total steps used for linear warmup, then linear decay to 0
+weight_decay: 0.01
+grad_clip: 1.0
+# Multiplies the query-passage inner products inside the loss. 1.0 = default
+# BUG FIX : "inv_sqrt_d" = 1/sqrt(emb_dim) (0.0884 for emb_dim 128): fixes the over-confident start caused by large raw inner products (see DPRLoss).
+scale: inv_sqrt_d   # 1.0 = default
+seed: 42
+num_workers: 0            # Increase in HPC btw
+log_every: 50
+
+# Validation: FiQA uses its `validation` split. SQuAD's `validation` split is the evaluation split so a passage-level holdout of SQuAD `train` is used instead.
+holdout_fraction: 0.05
+
+# Checkpoints
+checkpoint_dir: "checkpoints/dpr/${dataset.name}/${model.name}_${model.pooling_type}"
+save_every_epoch: true
+save_optimizer: true      # optimizer state in last.pt (only needed to resume training)
+checkpoint_path: null     # checkpoint to load (retrieval / evaluation); ignored for a fresh training run
+
+# Retrieval
+encode_batch_size: 256
+# Optional cache file for the encoded passages (VectorIndex, src/evaluation/vector_index.py)
+# - "indexes/${dataset.name}_${model.name}_${model.pooling_type}.pt". Only used when loading a checkpoint; reused when the checkpoint and corpus match (checked via a .meta.json file written next to it), otherwise re-encoded.
+passage_index_path: null
+
+# Mixed precision on CUDA useful for the pretrained backbone.
+use_amp: false
+
+# Debug / smoke-test limits
+# null = no limit
+max_steps: null
+max_train_pairs: null
+max_val_pairs: null

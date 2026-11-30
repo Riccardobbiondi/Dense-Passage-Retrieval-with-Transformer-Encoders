@@ -1,0 +1,33 @@
+# DPR with a pretrained backbone (BERT by default). Usage:
+#   python training_pipeline.py --config-name dpr_pretrained_experiment
+#   python training_pipeline.py --config-name dpr_pretrained_experiment dataset=squad
+#   python training_pipeline.py --config-name dpr_pretrained_experiment model=modernbert
+defaults:
+  - dataset: fiqa
+  - retriever: dpr
+  - model: bert
+  - _self_  # override config/retriever/dpr.yaml
+
+device: cuda
+base_path: "."
+top_k: 10
+
+# Fine-tuning settings
+retriever:
+  lr: 0.00002
+  epochs: 3
+  batch_size: 32            # two BERT-base encoders; can be raised in bigger GPU
+  warmup_ratio: 0.1
+  scale: inv_sqrt_d         # not default
+  max_query_len: 64
+  max_passage_len: 256
+  encode_batch_size: 128
+  use_amp: true             # mixed precision on the GPU for faster and less memory
+  save_every_epoch: false   # BERT checkpoint is ~0.9 GB; best.pt and last.pt are kept
+  save_optimizer: false   
+
+hydra:
+  run:
+    dir: "outputs/dpr/${dataset.name}/${model.name}_${model.pooling_type}"
+  job:
+    chdir: false
