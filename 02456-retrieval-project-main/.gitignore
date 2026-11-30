@@ -224,5 +224,6 @@ __marimo__/
 
 # Training output resutls
 .checkpoints/
+checkpoints/
 
 .venv/
