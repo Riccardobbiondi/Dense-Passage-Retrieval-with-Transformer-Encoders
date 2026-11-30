@@ -18,7 +18,7 @@ retriever:
   epochs: 3
   batch_size: 32            # two BERT-base encoders; can be raised in bigger GPU
   warmup_ratio: 0.1
-  scale: 1.0          # default
+  scale: inv_sqrt_d         # not default
   max_query_len: 64
   max_passage_len: 256
   encode_batch_size: 128
