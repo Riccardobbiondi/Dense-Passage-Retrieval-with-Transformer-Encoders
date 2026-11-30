@@ -47,12 +47,17 @@ class TransformerEncoder(nn.Module):
             # returns a tensor. If both indeces and values are needed as output, remove [0]
             return torch.max(x, dim=1)[0]
         
-        # I don't really know how to consider this in the case there is a mask
         elif self.pooling_type == 'mean':
-            return torch.mean(x,dim=1)
+            if mask is None:
+                return torch.mean(x, dim=1)
+            # Average only over real tokens: padded positions (mask == 0) get weight 0
+            weights = mask.unsqueeze(-1).to(x.dtype)
+            return (x * weights).sum(dim=1) / weights.sum(dim=1).clamp(min=1e-9)
+
+        raise ValueError(f"Unknown pooling_type '{self.pooling_type}', expected 'cls', 'mean' or 'max'")
 
     # Assume that x is already embedded
-    def forward(self, x: torch.Tensor, mask: torch.Tensor =None) -> torch.tensor:
+    def forward(self, x: torch.Tensor, mask: torch.Tensor = None) -> torch.tensor:
         """
         Run a forward pass on the model
         """

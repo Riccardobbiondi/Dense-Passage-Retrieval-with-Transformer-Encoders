@@ -1,0 +1,6 @@
+# Pretrained BERT-base (Devlin et al. 2019), fine-tuned with the DPR loss from Karpukhin et al. 2020.
+# Uses own tokenizer (bert-base-uncased).
+name: 'bert'
+backbone: 'pretrained'
+pretrained_name: 'bert-base-uncased'
+pooling_type: 'cls'  # mean | cls | max
