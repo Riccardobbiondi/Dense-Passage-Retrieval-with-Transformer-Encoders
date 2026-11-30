@@ -1,0 +1,6 @@
+# Pretrained ModernBERT-base (Warner et al. 2025), fine-tuned with the DPR loss.
+# Uses its own tokenizer
+name: 'modernbert'
+backbone: 'pretrained'
+pretrained_name: 'answerdotai/ModernBERT-base'
+pooling_type: 'mean'  # mean | cls | max
