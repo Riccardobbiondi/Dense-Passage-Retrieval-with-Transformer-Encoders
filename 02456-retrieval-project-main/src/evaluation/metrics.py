@@ -57,8 +57,9 @@ Reporting:
         (e.g. TF-IDF vs BM25 vs DPR) in a single table.
 """
 
+# Same definition as src/evaluation/run_metrics.py: divide by ALL relevant documents of the query
 def calculateRecall(relevancies: list[bool], query: Query):
-    return sum(relevancies) / min(len(relevancies), query.getNumberOfRelevantDocuments())
+    return sum(relevancies) / query.getNumberOfRelevantDocuments()
 
 def Evaluate(relevancies: list[list[bool]], queries: list[Query]):
     assert len(relevancies) == len(queries), 'The number of relevant passages must match the number of queries'
@@ -88,7 +89,8 @@ def Rk(relevancies: list[bool], k: int, query: Query):
         raise ValueError(f"Length of relevancies ({len(relevancies)}) is less than k ({k})")
     
     relevant_count = sum(relevancies[:k])
-    return relevant_count / min(k, query.getNumberOfRelevantDocuments())
+    # Divide by all relevant documents (not min(k, n)), as in run_metrics.py and check_baseline.py
+    return relevant_count / query.getNumberOfRelevantDocuments()
 
 # Mean Reciprocal Rank (MRR) of the MRR@k metric
 def MRR(relevancies: list[bool], k: int):
@@ -100,44 +102,38 @@ def MRR(relevancies: list[bool], k: int):
             return 1 / (i + 1)
     return 0
 
-# Mean Average Precision (MAP) of the MAP@k metric
-def MAP(relevancies: list[bool], k: int):
+# Average Precision of the MAP@k metric (MAP = mean over queries)
+def MAP(relevancies: list[bool], k: int, query: Query):
     if len(relevancies) < k:
         raise ValueError(f"Length of relevancies ({len(relevancies)}) is less than k ({k})")
-    
+
     relevant_count = 0
     average_precision = 0
-    
+
     for i in range(k):
         if relevancies[i]:
             relevant_count += 1
             average_precision += relevant_count / (i + 1)
-    
-    if relevant_count == 0:
-        return 0
-    
-    return average_precision / relevant_count
 
-# Normalized Discounted Cumulative Gain (NDCG) of the NDCG@k metric
-def NDCG(relevancies: list[bool], k: int):
+    # Normalise by the number of relevant documents that COULD be in the top k,
+    # not by the number found (that inflates AP to 1.0 when a single hit is at rank 1)
+    return average_precision / min(k, query.getNumberOfRelevantDocuments())
+
+# Normalized Discounted Cumulative Gain (NDCG) of the NDCG@k metric (binary relevance)
+def NDCG(relevancies: list[bool], k: int, query: Query):
     if len(relevancies) < k:
         raise ValueError(f"Length of relevancies ({len(relevancies)}) is less than k ({k})")
-    
+
     dcg = 0
     for i in range(k):
         if relevancies[i]:
             dcg += 1 / (math.log2(i + 2))  # log2(i + 2) because i is 0-indexed
-    
-    # Calculate ideal DCG
-    ideal_relevancies = sorted(relevancies[:k], reverse=True)
-    idcg = 0
-    for i in range(k):
-        if ideal_relevancies[i]:
-            idcg += 1 / (math.log2(i + 2))
-    
-    if idcg == 0:
-        return 0
-    
+
+    # Ideal DCG: ALL relevant documents of the query ranked first (up to k),
+    # not only the relevant documents that were retrieved
+    n_ideal = min(k, query.getNumberOfRelevantDocuments())
+    idcg = sum(1 / math.log2(i + 2) for i in range(n_ideal))
+
     return dcg / idcg
 
 
@@ -153,8 +149,8 @@ def evaluate_metrics(relevancies: list[list[bool]], queries: list[Query], k: int
         scores['P@k'].append(Pk(relevancies[i], k))
         scores['R@k'].append(Rk(relevancies[i], k, queries[i]))
         scores['MRR@k'].append(MRR(relevancies[i], k))
-        scores['MAP@k'].append(MAP(relevancies[i], k))
-        scores['NDCG@k'].append(NDCG(relevancies[i], k))
+        scores['MAP@k'].append(MAP(relevancies[i], k, queries[i]))
+        scores['NDCG@k'].append(NDCG(relevancies[i], k, queries[i]))
     
     # Calculate mean scores
     mean_scores = {metric: sum(scores[metric]) / n_queries for metric in scores}

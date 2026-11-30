@@ -1,10 +1,16 @@
 """
 Tests for run_metrics and run_benchmark.
-Run from the repo root:   python tests/test_ric_parts.py
+Run from the repo root:   python -m pytest test      # or: python test/test_ric.py
 
 Runs without PyTorch: a small numpy retriever stands in for DPR, and a fake
 src.retrievers.dpr module checks how the harness calls Yoshi's DPR class.
 """
+
+import os
+
+# Anaconda's numpy (MKL) and PyTorch each ship an OpenMP runtime; when pytest also collects
+# test_vector_index.py (which imports torch), numpy matmuls abort on Windows. Must be set before numpy is imported.
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import json
 import sys
@@ -45,6 +51,34 @@ def test_nothing_found_and_first_beyond_k():
     assert s["P@5"] == 0 and s["R@5"] == 0 and s["MRR@5"] == 0
     s = query_scores(make_record(list("XYZWVA"), ["A"]), ks=(5,))  # A is 6th, outside k=5
     assert s["MRR@5"] == 0
+
+
+def test_metrics_module_reviewer_example():
+    # 3 relevant documents, only 1 found, at rank 1 (example from the review)
+    from src.evaluation import metrics
+    q = Query("q", "q", ["A", "B", "C"])
+    rel = [1] + [0] * 9
+    assert abs(metrics.MAP(rel, 10, q) - 1 / 3) < 1e-9
+    ideal = 1 + 1 / np.log2(3) + 1 / np.log2(4)
+    assert abs(metrics.NDCG(rel, 10, q) - 1 / ideal) < 1e-9          # ~0.469
+    assert abs(metrics.Rk(rel, 10, q) - 1 / 3) < 1e-9
+    # perfect ranking of all relevant documents -> 1.0
+    assert metrics.MAP([1, 1, 1] + [0] * 7, 10, q) == 1.0
+    assert abs(metrics.NDCG([1, 1, 1] + [0] * 7, 10, q) - 1.0) < 1e-9
+    assert metrics.NDCG([0] * 10, 10, q) == 0 and metrics.MAP([0] * 10, 10, q) == 0
+
+
+def test_metrics_module_agrees_with_run_metrics():
+    # more relevant documents than k: recall must divide by all of them in both modules
+    from src.evaluation import metrics
+    relevant = [f"r{i}" for i in range(12)]
+    ranked = ["r0", "x", "r1", "r2", "x2", "r3", "r4", "x3", "x4", "x5"]
+    q = Query("q", "q", relevant)
+    rel = [1 if d in relevant else 0 for d in ranked]
+    s = query_scores(make_record(ranked, relevant), ks=(5, 10))
+    assert abs(metrics.Rk(rel, 10, q) - s["R@10"]) < 1e-9 and abs(s["R@10"] - 5 / 12) < 1e-9
+    assert abs(metrics.Rk(rel, 5, q) - s["R@5"]) < 1e-9
+    assert metrics.Pk(rel, 10) == s["P@10"] and metrics.MRR(rel, 10) == s["MRR@10"]
 
 
 def write_run(path, records, k=10, **meta):
