@@ -1,8 +1,6 @@
 """
 Vector index for dense retrieval (exact inner-product search).
 
-Drop-in replacement for src/evaluation/vector_index.py.
-
     doc encoder (f)  ->  VectorIndex.from_corpus(...)  ->  index.scores(query_emb)
                                                        or  index.search(query_emb, k)
 
