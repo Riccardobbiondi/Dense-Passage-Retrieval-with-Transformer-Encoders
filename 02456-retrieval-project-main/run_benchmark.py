@@ -77,18 +77,23 @@ def lexical_factory(name):
     return {"tfidf": TFIDF, "bm25": BM25}[name]
 
 
-def dense_factory(checkpoint, dataset, label, cache_dir, device=None):
+def dense_factory(checkpoint, dataset, label, cache_dir, device=None, encode_batch_size=None):
     """Fine-tuned DPR from a checkpoint (best.pt / last.pt of training_pipeline.py).
     The checkpoint defines architecture and tokenisation. The encoded passages are cached
-    in cache_dir; DPR checks that the cache matches checkpoint and corpus."""
+    in cache_dir; DPR checks that the cache matches checkpoint and corpus.
+    encode_batch_size only changes peak GPU memory while encoding, not the results."""
     def factory(documents):
         from src.retrievers.dpr import DPR
-        return DPR(documents=documents, checkpoint_path=checkpoint, device=device,
+        cfg = None
+        if encode_batch_size:
+            from omegaconf import OmegaConf
+            cfg = OmegaConf.create({"model": {}, "retriever": {"encode_batch_size": encode_batch_size}})
+        return DPR(cfg, documents=documents, checkpoint_path=checkpoint, device=device,
                    passage_index_path=str(Path(cache_dir) / f"{dataset}_{safe_name(label)}.pt"))
     return factory
 
 
-def zero_shot_factory(spec, device=None):
+def zero_shot_factory(spec, device=None, encode_batch_size=None):
     """Pretrained backbone, no fine-tuning. spec = 'MODEL[:POOLING]', e.g. bert-base-uncased:cls."""
     def factory(documents):
         from omegaconf import OmegaConf
@@ -97,7 +102,8 @@ def zero_shot_factory(spec, device=None):
         cfg = OmegaConf.create({
             "model": {"name": name, "backbone": "pretrained", "pretrained_name": name,
                       "pooling_type": pooling or "cls"},
-            "retriever": {}, "device": device,
+            "retriever": {"encode_batch_size": encode_batch_size} if encode_batch_size else {},
+            "device": device,
         })
         return DPR(cfg, documents=documents, device=device)
     return factory
@@ -159,6 +165,8 @@ def main():
     parser.add_argument("--cache-dir", default=str(ROOT_DIR / "outputs" / "indexes"))
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--device", default=None, help="default: cuda if available")
+    parser.add_argument("--encode-batch-size", type=int, default=None,
+                        help="passages encoded per forward pass by the dense methods (lower it on GPU out-of-memory)")
     args = parser.parse_args()
 
     all_paths = []
@@ -166,10 +174,11 @@ def main():
         extra = {}
         for item in args.dpr:
             label, checkpoint = item.split("=", 1)
-            extra[f"dpr:{label}"] = ("dpr", dense_factory(checkpoint, dataset, label, args.cache_dir, args.device))
+            extra[f"dpr:{label}"] = ("dpr", dense_factory(checkpoint, dataset, label, args.cache_dir, args.device,
+                                                               args.encode_batch_size))
         for item in args.zero_shot:
             label, spec = item.split("=", 1)
-            extra[f"zero-shot:{label}"] = ("dpr", zero_shot_factory(spec, args.device))
+            extra[f"zero-shot:{label}"] = ("dpr", zero_shot_factory(spec, args.device, args.encode_batch_size))
 
         data = load_data(dataset)
         print(f"{dataset}: {len(data.passages)} passages, {len(data.queries)} queries ({data.split})")
