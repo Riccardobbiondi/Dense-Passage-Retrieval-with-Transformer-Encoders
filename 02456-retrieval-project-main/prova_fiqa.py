@@ -1,3 +1,8 @@
+""" 
+Compare the performance of TFIDF and BM25 retrievers on the FiQA validation dataset
+by counting queries that have at least one relevant document in the top 10 retrieved documents. 
+"""
+
 from time import perf_counter
 
 from src.data_utils.corpus import Corpus, get_queries
@@ -32,7 +37,7 @@ for name, class_ in [('TFIDF', TFIDF), ('BM25', BM25)]:
                 correct.append(doc_id)
 
         if correct:
-            found += 1
+            found += 1  # Counting each query once even if more than one relevant document is found in the top 10
 
         print(query.id, '|', query.text)
         print('Relevant:', query.relevant_document_ids)
