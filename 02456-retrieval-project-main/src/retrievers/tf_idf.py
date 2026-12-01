@@ -1,3 +1,9 @@
+""" 
+Implementation of a TF-IDF retriever for information retrieval tasks. 
+The TFIDF class provides methods to preprocess text, compute term frequencies, inverse document frequencies, 
+and calculate TF-IDF scores for documents given a query. 
+"""
+
 from src.data_utils.document import Document
 from src.retrievers.base_retriever import Retriever
 import numpy as np
@@ -19,7 +25,7 @@ class TFIDF(Retriever):
 
         for document in self.index.GetDocuments():
             counts = self.GetDocumentTermCounts(document)
-            self.df.update(counts.keys())
+            self.df.update(counts.keys())   # Count each term only once per document for document frequency
             self.document_lengths[document] = sum(counts.values())
 
         self.corpus_vocabulary = self.GetCorpusVocabulary()
@@ -31,7 +37,7 @@ class TFIDF(Retriever):
 
     def PreprocessText(self, text: str) -> list[str]:
         """
-        Remove unwanted charatcters from text and lowercase
+        Remove unwanted characters from text and lowercase
         """
         output = re.findall(r'[^\W_]+', text.lower())
 
@@ -56,9 +62,6 @@ class TFIDF(Retriever):
         """
         Returns all unique words in ALL documents.
         """
-        # Use map function for more efficient processing
-        """ processed_texts = map(lambda doc: set(self.PreprocessText(doc.GetText())), self.index.GetDocuments())
-        corpus_vocabulary = set().union(*processed_texts) """
 
         corpus_vocabulary = set(self.df)
 
@@ -99,11 +102,9 @@ class TFIDF(Retriever):
 
 
 
-
-
     def GetDocumentTermCounts(self, document: Document) -> Counter:
         """
-        Returns a dict on the form {term: num_occurences} for an input Document.
+        Returns a dict on the form {term: num_occurrences} for an input Document.
         """
         output = Counter(self.PreprocessText(document.GetText()))
         return output
@@ -133,13 +134,9 @@ class TFIDF(Retriever):
         return tfidf_matrix.tocsr()   # Convert to CSR format for efficient row slicing
     
     def QueryToVector(self, queries: list[str]):
-        """ Converts a query or batch of queries into a sparse vector matching the vocab size with counts of how many times the term occurs.
-        
-        Args:
-            query (str): The query to convert
-        
-        Returns:
-            csr_matrix: A sparse vector representation of the query
+        """ 
+            Converts list of queries into a sparse matrix of raw term frequencies.
+            Each row corresponds to a query and each column corresponds to a term in the corpus vocabulary.
         """
         query_vector = lil_matrix((len(queries), len(self.corpus_vocabulary)), dtype=np.float32)
 
@@ -152,21 +149,16 @@ class TFIDF(Retriever):
 
         return query_vector.tocsr()
 
-    #@time_func
-    def CalculateScores(self, queries: list[str]):
-        """Calculate scores for a query
-        
-        Args:
-            query (str): The query to calculate scores for
-        
-        Returns:
-            np.array: An array of scores for each document
 
-            num_queries x num_documents where (i, j) = ∑_i TF-IDF(q_i, D_j; D) 
-        
+    def CalculateScores(self, queries: list[str]):
         """
-        # Convert the queries to a vector
+            Score each query against all documents.
+            Returns a 2D numpy array of scores for each document given the queries. 
+            Each row corresponds to a query and each column corresponds to a document.
+        """
+        # Create a vector containing the term frequencies for each query
         query_vectors = self.QueryToVector(queries) # n_queries x vocab size
+        # Each occurrence of a term in the query adds a contribution to the score
         scores = query_vectors.dot(self.tfidf_matrix.T).toarray() # n_queries x n_documents
         return scores
     

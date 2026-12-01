@@ -6,6 +6,12 @@ from math import log
 from src.retrievers.tf_idf import TFIDF
 from src.data_utils.document import Document
 
+# For the BM25 implementation, we will inherit the structure from the TFIDF class:
+# tokenizer, vocabulary and query vectorization methods will be reused. 
+# We will override the document weighting method to implement the BM25 scoring function, 
+# which takes into account term frequency, document length, and inverse document frequency.
+
+
 class BM25(TFIDF):
     def __init__(self, documents: list[dict] = None, index_path: str = None, k1: float = 1.5, b: float = 0.75) -> None:
         super(BM25, self).__init__(documents, index_path)
@@ -13,9 +19,15 @@ class BM25(TFIDF):
         self.b = b
 
         self.document_lengths, self.avg_document_length = self.GetDocumentLengths()
-        self.bm25_matrix = self.GetDocumentsTFIDFVectors()
-    
+        # We will reuse the TFIDF matrix builder, but with the BM25's document weights  
+        self.bm25_matrix = self.GetDocumentsTFIDFVectors() 
+
+
     def GetDocumentLengths(self):
+        """ 
+        Return the total number of terms in each document and the average document length.
+        """
+
         document_lengths = {}
         average_document_length = 0
         for document in self.index.GetDocuments():
@@ -35,6 +47,10 @@ class BM25(TFIDF):
         return idf
 
     def _document_weights(self, counts):
+        """
+        Compute the BM25 weights for a document given its term counts.
+        """
+        # Initialize the weights dictionary
         weights = {}
 
         if not counts:
@@ -52,13 +68,9 @@ class BM25(TFIDF):
         return weights
 
     def CalculateScores(self, queries: list[str]):
-        """Calculate scores for a query
-        
-        Args:
-            query (str): The query to calculate scores for
-        
-        Returns:
-            np.array: An array of scores for each document
+        """
+        Score each query against all documents using the BM25 scoring function.
+        Returns a 2D numpy array of scores (n_queries x n_documents)      
         """
         query_vector = self.QueryToVector(queries)
         scores = query_vector.dot(self.bm25_matrix.T).toarray()

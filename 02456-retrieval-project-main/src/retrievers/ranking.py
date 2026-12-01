@@ -1,3 +1,10 @@
+""" 
+Store two results for each query: 
+1. The list of the top k passages with their scores
+2. The rank of the first relevant passage (if any) in the full ranking of the corpus.
+The results are saved in a JSONL file, with the first line containing metadata about the run
+ """
+
 from pathlib import Path
 import json
 from tempfile import NamedTemporaryFile
@@ -8,6 +15,9 @@ from src.retrievers.base_retriever import Retriever
 
 
 def iter_ranking(model: Retriever, queries: list[Query], k: int, batch_size: int = 32):
+    # Rank the corpus for each query and yield the top k passages with their scores 
+    # and the rank of the first relevant passage (if any)
+
     if k < 1 or batch_size < 1:
         raise ValueError("k and batch_size must be positive integers.")
 
@@ -24,17 +34,24 @@ def iter_ranking(model: Retriever, queries: list[Query], k: int, batch_size: int
             relevant = np.zeros(len(doc_ids), dtype=bool)
             for doc_id in query.relevant_document_ids:
                 relevant[index[doc_id]] = True
+
+            # Use the full ranking so a relevant passage that is beyond rank k still contributes in MRR
             positions = np.flatnonzero(relevant[order])
             first = int(positions[0]) + 1 if len(positions) else None
             yield query, hits, first
 
 def rank_queries(model: Retriever, queries: list[Query], k: int) -> dict[str, list[tuple[str, float]]]:
+    # Rank passages for eachqueries and return the top k passages for each one as 
+    # document id and score pairs, keyed by query id.
+    
     results = {}
     for query, hits, first in iter_ranking(model, queries, k):
         results[query.id] = hits
     return results
 
 def save_run(path: Path, metadata: dict, rankings) -> None:
+    # Save the rankings to a file in JSONL format, with metadata as the first line.
+
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = NamedTemporaryFile(mode="w", encoding="utf-8", delete=False, dir=path.parent)
     temp_path = Path(temp.name)
