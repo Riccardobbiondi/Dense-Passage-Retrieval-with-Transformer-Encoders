@@ -180,7 +180,14 @@ class DPR(Retriever):
             input_ids = batch["input_ids"].to(self.device)
             attention_mask = batch["attention_mask"].to(self.device)
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=self.use_amp):
-                outputs.append(encoder(input_ids, attention_mask).float())
+                # FIX (GPU out-of-memory when encoding a corpus with a CLS-pooled encoder, e.g. BERT):
+                # CLS pooling returns hidden_states[:, 0, :], a *view* of the full [batch, seq_len, hidden] tensor,
+                # and .float() on a float32 tensor returns the same tensor (no copy). Every stored batch therefore kept
+                # its whole last_hidden_state alive (~50 MB/batch instead of ~0.2 MB), so memory grew until OOM
+                # (~57k FiQA passages -> tens of GB). .clone() keeps only the pooled vectors. Results are unchanged.
+                # Old line:
+                # outputs.append(encoder(input_ids, attention_mask).float())
+                outputs.append(encoder(input_ids, attention_mask).float().clone())
         encoder.train(was_training)
         if not outputs:
             return torch.empty(0, self.emb_dim, device=self.device)
