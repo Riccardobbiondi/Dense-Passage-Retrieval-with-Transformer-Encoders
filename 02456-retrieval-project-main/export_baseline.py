@@ -11,12 +11,15 @@ from src.data_utils import download_retrieval_datasets
 from src.retrievers.ranking import iter_ranking, save_run
 from check_baseline import check_run
 
-ROOT_DIR = Path(__file__).resolve().parent
-SPLITS = {"fiqa": "test", "squad": "validation"}
-TOP_K = 10
-BATCH_SIZE = 32
+ROOT_DIR = Path(__file__).resolve().parent          # Root directory of the project
+SPLITS = {"fiqa": "test", "squad": "validation"}    # Determines which split of the dataset to use for each dataset
+TOP_K = 10          # Number of top passages to retrieve for each query
+BATCH_SIZE = 32     # Batch size for ranking queries
 
 def run_dataset(dataset):
+    # Export and validate the ranking of one dataset from TF-IDF and BM25 retrievers, 
+    # saving the results in JSONL format
+
     split = SPLITS[dataset]
     print(f"Loading {dataset} dataset, split: {split}")
 
@@ -37,7 +40,8 @@ def run_dataset(dataset):
             params = {"k1": retriever.k1, "b": retriever.b}
             tag = f"bm25_k1_{retriever.k1}_b_{retriever.b}"
 
-        metadata = {
+        # Describe the run, including the dataset, split, method and top k settings
+        metadata = {                
             "dataset": dataset, 
             "split": split, 
             "method": name, 
@@ -55,6 +59,7 @@ def run_dataset(dataset):
 
         path = folder / f"{tag}_top{TOP_K}_all.jsonl"
         rankings = iter_ranking(retriever, queries, k=TOP_K, batch_size=BATCH_SIZE)
+        # Each query is saved immidiately to the file so we do not need to keep all the results in memory
         save_run(path, metadata, rankings)
         del retriever
 
@@ -65,6 +70,8 @@ def run_dataset(dataset):
 
 
 if __name__ == "__main__":
+    # Export and validate TF-IDF and BM25 rankings for both datasets
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", choices=SPLITS, nargs="+", help="Dataset(s) to run the baseline on")
     for dataset in parser.parse_args().dataset:
