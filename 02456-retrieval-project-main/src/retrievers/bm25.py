@@ -1,10 +1,12 @@
-from scipy.sparse import lil_matrix
+""" 
+Implementation of a BM25 retriever for information retrieval tasks. 
+"""
 
-from collections import Counter
+
 from math import log
 
 from src.retrievers.tf_idf import TFIDF
-from src.data_utils.document import Document
+
 
 # For the BM25 implementation, we will inherit the structure from the TFIDF class:
 # tokenizer, vocabulary and query vectorization methods will be reused. 
