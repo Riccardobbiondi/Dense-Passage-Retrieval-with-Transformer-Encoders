@@ -1,8 +1,12 @@
-import os
-import shutil
-from pathlib import Path
+""" 
+Prepare the dataset for retrieval tasks.
+Assign unique document ids to passages and map queries to their relevant passages.
+The Corpus class provides pairs of questions and passages for training
+and questions with their relevant passages for evaluation. 
+"""
 
-from datasets import Dataset, DatasetDict, load_from_disk
+from pathlib import Path
+from datasets import Dataset, DatasetDict
 from src.data_utils.download_retrieval_datasets import (
     get_fiqa_passages, 
     get_fiqa_dataset, 
@@ -16,14 +20,15 @@ from src.data_utils.query import Query
 def build_passage_catalog(dataset_name, texts):
 
     # Create a catalog with unique document id for each passage in the dataset
-    # Two dictionaries: one mappind id to text and the other text to id
-    # Useful for retrivial tasks in both directions
+    # Two dictionaries: one mapping id to text and the other text to id
+    # Useful for retrieval tasks in both directions
 
     id_to_text = {}
     text_to_id = {}
 
     for text in texts:
-        if text.strip() and text not in text_to_id:
+        # check empty texts, or texts made of only spaces, and check if the text is already in the catalog
+        if text.strip() and text not in text_to_id:         
             doc_id = f"{dataset_name}-d{len(id_to_text)}"
             id_to_text[doc_id] = text
             text_to_id[text] = doc_id
@@ -31,14 +36,16 @@ def build_passage_catalog(dataset_name, texts):
     return id_to_text, text_to_id
 
 def make_query(dataset_name, split, row_number, row_content, text_to_id):
+    # Map a query to its relevant passage(s) in the catalog, using the text_to_id mapping
 
+    # Load data and identify the column containing the relevant passages
     if dataset_name == 'fiqa':
         query_id = f"fiqa-{split}-{row_number}"
         query_text = row_content['ground_truths']
 
     elif dataset_name == 'squad':
         query_id = row_content['id']
-        query_text = [row_content['context']]
+        query_text = [row_content['context']] # Put the context in a list to be consistent with FiQA dataset
 
     else:
         raise ValueError(f"Dataset {dataset_name} not supported.")
@@ -83,7 +90,7 @@ class Corpus:
 
         elif dataset_name == 'squad':
             raw = get_squad_dataset(base_dir=cache)
-            texts = (text for table in raw.values() for text in table['context'])
+            texts = (text for table in raw.values() for text in table['context'])   # Take one context paragraph per row in the dataset SQuAD, for both train and validation splits
             source_column = 'context'
 
         else:
@@ -93,7 +100,7 @@ class Corpus:
         self.passages, text_to_id = build_passage_catalog(dataset_name, texts)
 
         self.ds = DatasetDict()     # cleaned dataset with query_id and document_id columns
-        self.relevant_ids = {}      # ground truth relevant passage ids per split
+        self.relevant_ids = {}      # relevant document ids for each query id
         self.skipped_queries = {}   # number of queries skipped per split due to missing relevant passages
 
         # Prepare (clean) the dataset for each split and store it in self.ds
@@ -102,20 +109,7 @@ class Corpus:
             self.ds[split] = prepared
             self.skipped_queries[split] = len(table) - len(prepared)    # Track how many queries were skipped
 
-        """ if not os.path.exists(f'{base_dir}/{self.dataset_name}'):
-            raw_data_dir = f'{base_dir}/raw'
-            os.makedirs(raw_data_dir, exist_ok=True)
-            # load and process data
-            self.ds = self.__load_data(base_dir=raw_data_dir)
-            self.__rename_columns()
-            self.relevant_ids = self.__assign_ids()
-            os.makedirs(f'{base_dir}/{self.dataset_name}', exist_ok=True)
-            DatasetDict(self.ds).save_to_disk(f'{base_dir}/{self.dataset_name}')
-            print(f'Saved {self.dataset_name} dataset to path {base_dir}/{self.dataset_name}.')
-            shutil.rmtree(f'{base_dir}/raw')
-        else:
-            self.ds = load_from_disk(f'{base_dir}/{self.dataset_name}') """
-
+        
 
     @property
     def train(self):
@@ -131,6 +125,7 @@ class Corpus:
 
     @property
     def all_documents(self):
+        # Return one row for each passage as expected by the retrieval model, with the text and document_id columns 
 
         return Dataset.from_dict({
             'text': [[text] for text in self.passages.values()],
@@ -138,22 +133,12 @@ class Corpus:
         })
 
 
-        """ train_text, train_ids = list(self.train['text']), list(self.train['document_id'])
-        val_text, val_ids =     list(self.val['text']), list(self.val['document_id'])
-        
-        all_text = train_text + val_text
-        all_ids = train_ids   + val_ids
-
-        if self.test is not None:
-            test_text, test_ids = list(self.test['text']), list(self.test['document_id'])
-            all_text += test_text
-            all_ids  += test_ids
-
-        return Dataset.from_dict({'text': all_text,
-                                  'document_id': all_ids}) """
 
 
     def __prepare_split(self, split, table, text_to_id, source_column):
+        # Prepare a split of the dataset by mapping queries to their relevant passages in the catalog
+        # Keep the original row number in the dataset to keep the selected questions aligned with their passage ids
+
         kept_rows = []
         query_ids = []
         document_ids = []
@@ -182,63 +167,12 @@ class Corpus:
         
 
 
-
-
-
-
-
-
-    
-    """ def __load_data(self, base_dir) -> dict[Dataset]:
-        assert self.dataset_name in ['squad', 'fiqa'], f'Dataset {self.dataset_name} not supported. Options are ["squad", "fiqa"]'
-        
-        if self.dataset_name == 'fiqa':
-            ds = get_fiqa_dataset(base_dir)
-
-        elif self.dataset_name == 'squad':
-            ds = get_squad_dataset(base_dir)
-
-        return {key: ds[key] for key in ds.keys()}
-
-    def __rename_columns(self) -> dict[Dataset]:
-        column_mapping = {'fiqa':  'ground_truths',
-                          'squad': 'context'
-                         }
-        
-        for key in self.ds:
-            self.ds[key] = self.ds[key].rename_column(column_mapping[self.dataset_name], 'text')
-        return self.ds
-
-    def __assign_ids(self):
-        q_id_counter = 0
-        doc_id_counter = 0
-        relevant_document_ids = {}
-
-        for key in self.ds:
-            query_ids = []
-            document_ids = []
-            for i in range(len(self.ds[key])):
-                query_ids.append(f'q{q_id_counter}')
-                documents = self.ds[key]['text'][i]
-                relevant_ids = []
-                for doc in documents:
-                    relevant_ids.append(f'doc{doc_id_counter}')
-                    doc_id_counter += 1
-                
-                document_ids.append(relevant_ids)
-                
-                relevant_document_ids[f'q{q_id_counter}'] = relevant_ids
-                q_id_counter += 1
-                
-            self.ds[key] = self.ds[key].add_column('query_id', query_ids)
-            self.ds[key] = self.ds[key].add_column('document_id', document_ids)
-
-        return relevant_document_ids """
-
 def get_passages(corpus: Corpus) -> dict[str, str]:
-        return corpus.passages
+    # Return the passages catalog mapping id to text
+    return corpus.passages
 
 def get_queries(corpus: Corpus, split: str) -> list[Query]:
+    # Return the list of queries for a given split 
     if split not in corpus.ds:
         raise ValueError(f"Split {split} not found in dataset. Available splits: {list(corpus.ds)}")
 
@@ -254,6 +188,7 @@ def get_queries(corpus: Corpus, split: str) -> list[Query]:
 
 
 def get_train_pairs(corpus: Corpus) -> list[tuple[str, str, str, str]]:
+    # Return a list of tuples (query_id, query_text, doc_id, passage_text) for the training
     train_pairs = []
     passages = get_passages(corpus)
 

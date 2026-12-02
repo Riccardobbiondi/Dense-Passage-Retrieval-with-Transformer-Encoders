@@ -5,6 +5,9 @@ from pathlib import Path
 from math import isfinite
 
 def check_run(path, queries, passages):
+    # Validate a saved retrieval run and summarize the result averaged over queries
+    # Raise an error if the saved rankings differ from the evaluation data
+
     found = 0
     precision = 0.0
     recall = 0.0
@@ -46,6 +49,8 @@ def check_run(path, queries, passages):
             first = row["first_relevant_rank"]
             if not gold or first is None or not 1 <= first <= len(passages):
                 raise ValueError(f"Run file {path} has invalid first_relevant_rank for query {query.id}")
+            
+            # Check that the first relevant hit in the top-k hits is consistent with the full ranking
             top_first = positions[0] if positions else None
             if top_first != (first if first <= k else None):
                 raise ValueError(f"Run file {path} has inconsistent first_relevant_rank for query {query.id}. Top-k hits and full rank disagree.")
@@ -56,6 +61,8 @@ def check_run(path, queries, passages):
 
             precision += len(positions) / k
             recall += len(positions) / len(gold)
+
+            # Count the first relevant passage in the full ranking for MRR, even if it is beyond the top-k
             mrr += 1 / first
 
     print(
