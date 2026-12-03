@@ -1,6 +1,5 @@
 """
-Text heatmap of the attention of the DPR encoders: the query (and passage) is written out as text, and the background
-behind every word is coloured by how much attention the pooled representation gives it.
+Query and passage written out as text, each word coloured by the attention it gets from the pooled representation.
 
     python text_heatmap.py                                    # FiQA example + default models (as plot_attention.py)
     python text_heatmap.py --dataset squad \
@@ -9,13 +8,9 @@ behind every word is coloured by how much attention the pooled representation gi
         --hit-run outputs/runs_ckpt2/squad/validation/dpr_run3_bs128_scale1_top10_all.jsonl
     python text_heatmap.py --query "How do I deduct home office expenses?" --layer -1
 
-Word score (per text, per model):
-  - CLS pooling (BERT): the [CLS] row, i.e. how much [CLS] (the vector used as embedding) attends to each token
-  - mean pooling (our encoder): attention received, i.e. column mean over all tokens
-averaged over heads and over the chosen layers (default: all), word pieces summed into whole words, [CLS]/[SEP]
-dropped, then scaled so that the strongest word of each text has the darkest colour.
-
-Writes an HTML page and a PNG per text to outputs/figures/text_heatmap[/<dataset>]/.
+Word score: the [CLS] row for CLS pooling, the attention received (column mean) for mean pooling, averaged over
+heads and layers, word pieces summed, scaled to the strongest word. Writes an HTML and a PNG per text to
+outputs/figures/text_heatmap[/<dataset>].
 """
 
 import argparse
@@ -37,7 +32,7 @@ import plot_attention as pa
 ROOT_DIR = Path(__file__).resolve().parent
 OUT_DIR = ROOT_DIR / "outputs" / "figures" / "text_heatmap"
 
-# Sequential single-hue ramp (blue, light -> dark); 0 = no background
+# blue ramp, white = no attention
 RAMP = ["#ffffff", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 CMAP = LinearSegmentedColormap.from_list("attn", RAMP)
 TEXT_DARK, TEXT_LIGHT, TEXT_2 = "#191919", "#ffffff", "#666666"

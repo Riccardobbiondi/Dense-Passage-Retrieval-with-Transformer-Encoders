@@ -1,21 +1,17 @@
 """
-Attention maps of the DPR encoders on real FiQA text (track goal: "qualitatively visualize and examine attention
-maps in the Transformer encoder to investigate how information is exchanged between tokens").
+Attention maps of the DPR encoders on a query and its relevant passage. Query and passage are encoded
+separately, so each map is self-attention within one text.
 
-DPR is a bi-encoder: the query and the passage are encoded separately, so every map is *self*-attention inside one
-text (query tokens x query tokens, or passage tokens x passage tokens). Query and passage only meet in the final
-inner product.
-
-    python plot_attention.py                       # example picked from the BM25-vs-DPR analysis
+    python plot_attention.py                       # FiQA example from the BM25 vs DPR analysis
     python plot_attention.py --query "How do I deduct home office expenses?"
+    python plot_attention.py --dataset squad --model "ours=checkpoints2/dpr/squad/run3_bs128_scale1/best.pt"
 
-Models compared (same text): fine-tuned DPR BERT, the same BERT without fine-tuning (zero-shot), and the DPR encoder
-trained from scratch. Figures are written to outputs/figures/attention/.
+Default models: fine-tuned BERT, zero-shot BERT and our encoder trained from scratch.
+Figures go to outputs/figures/attention[/<dataset>].
 """
 
 import argparse
 import csv
-import json
 import os
 from pathlib import Path
 
@@ -25,6 +21,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
+
+from run_benchmark import SPLITS
+from src.evaluation.run_metrics import load_run
 
 ROOT_DIR = Path(__file__).resolve().parent
 OUT_DIR = ROOT_DIR / "outputs" / "figures" / "attention"
@@ -66,10 +65,10 @@ def attention(dpr, text, which):
     batch = dpr.tokenize([text], max_len)
     ids = batch["input_ids"].to(dpr.device)
     mask = batch["attention_mask"].to(dpr.device)
-    encoder.eval()  # the default encoder applies dropout to the attention weights it stores
+    encoder.eval()  # no dropout on the stored attention weights
     if dpr.backbone == "pretrained":
         model = encoder.model
-        # SDPA/flash attention do not return the weights
+        # SDPA does not return the attention weights
         if hasattr(model, "set_attn_implementation"):
             model.set_attn_implementation("eager")
         else:
@@ -93,15 +92,15 @@ def heatmap(ax, att, tokens, title, fontsize=7):
     return im
 
 
-def save(fig, name):
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+def save(fig, out, name):
+    out.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
-    fig.savefig(OUT_DIR / name, dpi=200)
+    fig.savefig(out / name, dpi=200)
     plt.close(fig)
-    print("wrote", OUT_DIR / name)
+    print("wrote", out / name)
 
 
-def plot_layers(maps, tokens, model, which, slug):
+def plot_layers(maps, tokens, model, which, slug, out):
     """First / middle / last layer, mean over heads."""
     layers = sorted({0, len(maps) // 2, len(maps) - 1})
     fig, axes = plt.subplots(1, len(layers), figsize=(5.6 * len(layers), 5.5))
@@ -110,10 +109,10 @@ def plot_layers(maps, tokens, model, which, slug):
         fig.colorbar(im, ax=ax, shrink=0.7)
     axes[0].set_ylabel("attending token (query of attention)")
     fig.suptitle(f"{model} – {which}", fontsize=11)
-    save(fig, f"{slug}_{which}_layers.png")
+    save(fig, out, f"{slug}_{which}_layers.png")
 
 
-def plot_heads(maps, tokens, model, which, slug, layer=-1):
+def plot_heads(maps, tokens, model, which, slug, out, layer=-1):
     """Every head of one layer."""
     att = maps[layer]
     n = att.shape[0]
@@ -126,20 +125,19 @@ def plot_heads(maps, tokens, model, which, slug, layer=-1):
         else:
             ax.axis("off")
     fig.suptitle(f"{model} – {which}, layer {len(maps) if layer == -1 else layer + 1}, all heads", fontsize=11)
-    save(fig, f"{slug}_{which}_heads.png")
+    save(fig, out, f"{slug}_{which}_heads.png")
 
 
-def plot_received(all_maps, which, tokens_by_model, pooling_by_model):
-    """Per layer: for CLS pooling the [CLS] row (what the pooled vector looks at); for mean pooling the attention
-    each token receives (column mean over tokens and heads)."""
+def plot_received(all_maps, which, tokens_by_model, pooling_by_model, out):
+    """Per layer: the [CLS] row for CLS pooling, the attention received by each token for mean pooling."""
     n = len(all_maps)
     fig, axes = plt.subplots(n, 1, figsize=(10, 2.6 * n), squeeze=False)
     for ax, (model, maps) in zip(axes[:, 0], all_maps.items()):
         tokens = tokens_by_model[model]
-        if pooling_by_model[model] != "cls":   # mean pooling: attention received, averaged over all tokens
+        if pooling_by_model[model] != "cls":
             rows = torch.stack([m.mean(0).mean(0) for m in maps])
             label = "attention received (mean over tokens and heads)"
-        else:                    # CLS pooling: the [CLS] row is what the embedding is built from
+        else:
             rows = torch.stack([m.mean(0)[0] for m in maps])
             label = "[CLS] → token (mean over heads)"
         im = ax.imshow(rows, cmap="viridis", aspect="auto", vmin=0)
@@ -148,41 +146,36 @@ def plot_received(all_maps, which, tokens_by_model, pooling_by_model):
         ax.set_ylabel("layer")
         ax.set_title(f"{model}: {label}", fontsize=9)
         fig.colorbar(im, ax=ax)
-    save(fig, f"compare_{which}_received.png")
+    save(fig, out, f"compare_{which}_received.png")
 
 
-def plot_compare_last(all_maps, which, tokens_by_model):
+def plot_compare_last(all_maps, which, tokens_by_model, out):
     """Last layer, mean over heads, all models side by side."""
     n = len(all_maps)
     fig, axes = plt.subplots(1, n, figsize=(5.2 * n, 5), squeeze=False)
     for ax, (model, maps) in zip(axes[0], all_maps.items()):
         im = heatmap(ax, maps[-1].mean(0), tokens_by_model[model], f"{model}\nlast layer, mean over heads")
         fig.colorbar(im, ax=ax, shrink=0.7)
-    save(fig, f"compare_{which}_last_layer.png")
+    save(fig, out, f"compare_{which}_last_layer.png")
 
 
 # ----------------------------------------------------------------------------- example
-SPLITS = {"fiqa": "test", "squad": "validation"}
-
-
 def first_ranks(run_path):
-    """{query_id: rank of the first relevant hit, or None}"""
+    """{query_id: (rank of the first relevant hit or None, first relevant document id)}"""
     out = {}
-    with open(run_path, encoding="utf-8") as f:
-        for line in f:
-            rec = json.loads(line)
-            if rec.get("type") != "query" or not rec["relevant_document_ids"]:
-                continue
-            gold = set(rec["relevant_document_ids"])
-            ranks = [h["rank"] for h in rec["hits"] if h["document_id"] in gold]
-            out[rec["query_id"]] = (min(ranks) if ranks else None, rec["relevant_document_ids"][0])
+    for rec in load_run(run_path)[1]:
+        if not rec["relevant_document_ids"]:
+            continue
+        gold = set(rec["relevant_document_ids"])
+        ranks = [h["rank"] for h in rec["hits"] if h["document_id"] in gold]
+        out[rec["query_id"]] = (min(ranks) if ranks else None, rec["relevant_document_ids"][0])
     return out
 
 
 def pick_example(dataset, hit_runs, miss_runs):
-    """Shortest-to-read query (6-14 words) that every run in hit_runs ranks correctly at 1 and every run in
-    miss_runs misses in its top-k. Without hit/miss runs on FiQA: the BM25-vs-DPR analysis example (fine-tuned DPR
-    at rank 1, BM25 misses, lowest word overlap). Returns (query_id, query, relevant passage text)."""
+    """First query of 6-14 words that all hit_runs rank correctly at 1 and all miss_runs miss.
+    Without runs on FiQA: from the analysis CSV, DPR BERT at rank 1, BM25 misses, lowest term overlap.
+    Returns (query_id, query, relevant passage)."""
     from src.data_utils.corpus import Corpus, get_queries
     split = SPLITS.get(dataset, "test")
     corpus = Corpus(dataset_name=dataset, base_dir=ROOT_DIR / "retrieval_data")
@@ -211,7 +204,6 @@ def pick_example(dataset, hit_runs, miss_runs):
 
 
 def main():
-    global OUT_DIR
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", default="fiqa")
     parser.add_argument("--model", action="append", default=[], metavar="LABEL=CHECKPOINT|zero-shot:NAME",
@@ -227,10 +219,8 @@ def main():
     parser.add_argument("--device", default=None)
     args = parser.parse_args()
 
-    if args.out:
-        OUT_DIR = Path(args.out)
-    elif args.dataset != "fiqa" or args.model:
-        OUT_DIR = OUT_DIR / args.dataset
+    out = Path(args.out) if args.out else (OUT_DIR if args.dataset == "fiqa" and not args.model
+                                           else OUT_DIR / args.dataset)
 
     if args.query:
         qid, query, passage = "custom", args.query, args.passage
@@ -253,14 +243,14 @@ def main():
             maps, tokens = attention(dpr, text, which)
             all_maps[model], tokens_by_model[model] = maps, tokens
             slug = model.split(" (")[0].lower().replace(" ", "_").replace(":", "")
-            plot_layers(maps, tokens, model, which, slug)
+            plot_layers(maps, tokens, model, which, slug, out)
             if which == "query":
-                plot_heads(maps, tokens, model, which, slug)
-        plot_compare_last(all_maps, which, tokens_by_model)
-        plot_received(all_maps, which, tokens_by_model, pooling_by_model)
+                plot_heads(maps, tokens, model, which, slug, out)
+        plot_compare_last(all_maps, which, tokens_by_model, out)
+        plot_received(all_maps, which, tokens_by_model, pooling_by_model, out)
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / "example.txt").write_text(
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "example.txt").write_text(
         f"{qid}\nquery: {query}\npassage (truncated): {texts.get('passage', '')}\n"
         + "".join(f"model {label}: {spec}\n" for label, spec in specs.items()), encoding="utf-8")
 

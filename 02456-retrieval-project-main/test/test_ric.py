@@ -1,15 +1,13 @@
 """
-Tests for run_metrics and run_benchmark.
-Run from the repo root:   python -m pytest test      # or: python test/test_ric.py
+Tests for the metrics, run_metrics and run_benchmark. Run from the repo root: python -m pytest test
 
-Runs without PyTorch: a small numpy retriever stands in for DPR, and a fake
-src.retrievers.dpr module checks how the harness calls Yoshi's DPR class.
+No PyTorch needed: a bag-of-words retriever replaces DPR, and a fake src.retrievers.dpr module checks
+the arguments the benchmark passes to DPR.
 """
 
 import os
 
-# Anaconda's numpy (MKL) and PyTorch each ship an OpenMP runtime; when pytest also collects
-# test_vector_index.py (which imports torch), numpy matmuls abort on Windows. Must be set before numpy is imported.
+# numpy (MKL) and torch load two OpenMP runtimes on Windows
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import json
@@ -53,8 +51,8 @@ def test_nothing_found_and_first_beyond_k():
     assert s["MRR@5"] == 0
 
 
-def test_metrics_module_reviewer_example():
-    # 3 relevant documents, only 1 found, at rank 1 (example from the review)
+def test_map_ndcg_recall_one_hit_of_three():
+    # 3 relevant documents, only 1 found, at rank 1
     from src.evaluation import metrics
     q = Query("q", "q", ["A", "B", "C"])
     rel = [1] + [0] * 9
@@ -118,7 +116,7 @@ def toy_data():
 
 
 class FakeDense(Retriever):
-    """Stand-in for DPR: same interface (Retriever + CalculateScores -> numpy [Q, N])."""
+    """Same interface as DPR: CalculateScores -> numpy [Q, N]."""
     def __init__(self, documents):
         super().__init__(documents=documents)
         texts = [d.GetText() for d in self.index.GetDocuments()]
@@ -163,7 +161,7 @@ def test_harness_end_to_end():
         assert (Path(tmp) / "results.csv").read_text().startswith("dataset,split,Method")
 
 
-# ------------------------------------------------- wiring with Yoshi's DPR class
+# ------------------------------------------------------------- DPR factories
 def test_dpr_factories_call_dpr_correctly():
     calls = []
 

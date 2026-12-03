@@ -30,7 +30,7 @@ from src.evaluation.run_metrics import collect_runs
 
 ROOT_DIR = Path(__file__).resolve().parent
 
-# Categorical palette in fixed order (validated default instance of the dataviz palette), light surface
+# series colours
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
 
@@ -40,7 +40,7 @@ plt.rcParams.update({
     "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True, "legend.frameon": False,
 })
 
-# config keys that describe a run (shown in the summary when they differ from the baseline)
+# config keys shown in the summary when they differ from the baseline
 KEYS = ["retriever.batch_size", "retriever.lr", "retriever.scale", "retriever.weight_decay", "retriever.epochs",
         "model.dropout", "model.pooling_type"]
 

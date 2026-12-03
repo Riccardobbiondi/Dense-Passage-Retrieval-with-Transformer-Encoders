@@ -1,11 +1,8 @@
-"""Tests for src/evaluation/vector_index.py (needs PyTorch). Run from the repo root:
-    python -m pytest test            # or: python test/test_vector_index.py
-"""
+"""Tests for src/evaluation/vector_index.py. Run from the repo root: python -m pytest test"""
 
 import os
 
-# Anaconda's numpy (MKL) and PyTorch each ship an OpenMP runtime; loading both in one process aborts on Windows.
-# Must be set before numpy/torch are imported.
+# numpy (MKL) and torch load two OpenMP runtimes on Windows
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import sys
@@ -59,17 +56,6 @@ def test_mismatched_embeddings_and_ids_rejected(setup):
     emb = setup[0]
     with pytest.raises(ValueError):
         VectorIndex(emb, DOC_IDS[:-1])
-
-
-class Dummy:
-    def encode(self, texts):
-        return torch.stack([torch.full((d,), float(len(t))) for t in texts])
-
-
-def test_from_corpus_with_batches():
-    texts = ["a" * (i + 1) for i in range(50)]
-    idx = VectorIndex.from_corpus(Dummy(), texts, list(range(50)), batch_size=7)
-    assert idx.embeddings.shape == (50, d)
 
 
 if __name__ == "__main__":

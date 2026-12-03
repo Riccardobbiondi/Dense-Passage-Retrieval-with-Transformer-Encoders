@@ -1,6 +1,5 @@
 """
-Per-query comparison of a lexical run (BM25) against one or more dense runs (DPR), from the
-run files written by run_benchmark.py. Answers "when is lexical retrieval preferable, and vice versa".
+Per-query comparison of a lexical run (BM25) with one or more dense runs (DPR), from the run files.
 
     python analyze_lexical_vs_dense.py outputs/runs/fiqa/test/bm25_top10_all.jsonl \
         outputs/runs/fiqa/test/dpr_default_top10_all.jsonl outputs/runs/fiqa/test/dpr_bert_top10_all.jsonl

@@ -1,10 +1,6 @@
 """
-Benchmark harness: runs several retrieval methods on the same data, saves one run
-file per (dataset, method) and prints the comparison table.
-
-Put this file next to export_baseline.py (repo root). It reuses ranking.py
-(top-k + JSONL run files), check_baseline.py (validation), run_metrics.py (tables)
-and the DPR class of src/retrievers/dpr.py.
+Runs several retrieval methods on the same data, saves one run file per (dataset, method)
+and prints the comparison table.
 
 Examples
 --------
@@ -78,10 +74,8 @@ def lexical_factory(name):
 
 
 def dense_factory(checkpoint, dataset, label, cache_dir, device=None, encode_batch_size=None):
-    """Fine-tuned DPR from a checkpoint (best.pt / last.pt of training_pipeline.py).
-    The checkpoint defines architecture and tokenisation. The encoded passages are cached
-    in cache_dir; DPR checks that the cache matches checkpoint and corpus.
-    encode_batch_size only changes peak GPU memory while encoding, not the results."""
+    """DPR loaded from a checkpoint. The encoded passages are cached in cache_dir.
+    encode_batch_size only changes the GPU memory used while encoding, not the results."""
     def factory(documents):
         from src.retrievers.dpr import DPR
         cfg = None
@@ -113,12 +107,12 @@ def zero_shot_factory(spec, device=None, encode_batch_size=None):
 # One run
 # ----------------------------------------------------------------------------
 def run_method(data, method, label, factory, out_dir, k=10, batch_size=32, params=None):
-    """Build the retriever, rank every query, save + validate the run. -> path."""
+    """Build the retriever, rank every query, save and validate the run file."""
     start = perf_counter()
     retriever = factory(data.documents)
     index_time = perf_counter() - start
 
-    if params is None:  # BM25 exposes its hyper-parameters
+    if params is None:  # BM25 k1, b
         params = {p: getattr(retriever, p) for p in ("k1", "b") if hasattr(retriever, p)}
 
     start = perf_counter()
