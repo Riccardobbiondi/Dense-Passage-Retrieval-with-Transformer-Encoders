@@ -1,14 +1,18 @@
 """
 LaTeX tables for the report from the run files.
 
-    python make_tables.py outputs/runs --out report/sections/results_tables.tex
+    python reporting/make_tables.py outputs/runs --out report/sections/results_tables.tex
 
 For every dataset/split: a results table (P@k, R@k, MRR@k, best in bold, label tab:results-<dataset>)
 and, when recorded, a timing table (label tab:timing-<dataset>).
 """
 
 import argparse
+import sys
 from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))  # project root, for `src` and the top-level scripts
 
 from src.evaluation.run_metrics import collect_runs, table_rows
 

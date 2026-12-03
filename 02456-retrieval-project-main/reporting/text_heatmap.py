@@ -1,12 +1,12 @@
 """
 Query and passage written out as text, each word coloured by the attention it gets from the pooled representation.
 
-    python text_heatmap.py                                    # FiQA example + default models (as plot_attention.py)
-    python text_heatmap.py --dataset squad \
+    python reporting/text_heatmap.py                                    # FiQA example + default models (as plot_attention.py)
+    python reporting/text_heatmap.py --dataset squad \
         --model "Ours run3=checkpoints2/dpr/squad/run3_bs128_scale1/best.pt" \
         --model "DPR BERT=checkpoints/dpr/squad/bert_cls/best.pt" \
         --hit-run outputs/runs_ckpt2/squad/validation/dpr_run3_bs128_scale1_top10_all.jsonl
-    python text_heatmap.py --query "How do I deduct home office expenses?" --layer -1
+    python reporting/text_heatmap.py --query "How do I deduct home office expenses?" --layer -1
 
 Word score: the [CLS] row for CLS pooling, the attention received (column mean) for mean pooling, averaged over
 heads and layers, word pieces summed, scaled to the strongest word. Writes an HTML and a PNG per text to
@@ -17,6 +17,7 @@ import argparse
 import html
 import os
 import re
+import sys
 from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
@@ -27,9 +28,11 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, to_hex
 import torch
 
-import plot_attention as pa
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))  # project root, for `src` and the top-level scripts
 
-ROOT_DIR = Path(__file__).resolve().parent
+from reporting import plot_attention as pa
+
 OUT_DIR = ROOT_DIR / "outputs" / "figures" / "text_heatmap"
 
 # blue ramp, white = no attention

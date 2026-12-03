@@ -11,7 +11,7 @@ from src.retrievers.tf_idf import TFIDF
 from src.retrievers.bm25 import BM25
 from src.data_utils import download_retrieval_datasets
 from src.retrievers.ranking import iter_ranking, save_run
-from check_baseline import check_run
+from src.evaluation.check_baseline import check_run
 
 ROOT_DIR = Path(__file__).resolve().parent          
 SPLITS = {"fiqa": "test", "squad": "validation"}

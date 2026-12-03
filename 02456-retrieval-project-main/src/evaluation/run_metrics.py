@@ -9,7 +9,7 @@ Definitions (per query, top-k of the run):
 Everything is averaged over queries. Queries with no relevant document are skipped.
 
 Usage:
-    python -m src.evaluation.run_metrics outputs/runs --ks 1 5 10 --md results.md --csv results.csv
+    python -m src.evaluation.run_metrics outputs/runs --ks 1 5 10 --md results/results.md --csv results/results.csv
 """
 
 import argparse

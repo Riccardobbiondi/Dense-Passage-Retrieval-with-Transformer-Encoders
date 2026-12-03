@@ -1,7 +1,7 @@
 """
 Per-query comparison of a lexical run (BM25) with one or more dense runs (DPR), from the run files.
 
-    python analyze_lexical_vs_dense.py outputs/runs/fiqa/test/bm25_top10_all.jsonl \
+    python reporting/analyze_lexical_vs_dense.py outputs/runs/fiqa/test/bm25_top10_all.jsonl \
         outputs/runs/fiqa/test/dpr_default_top10_all.jsonl outputs/runs/fiqa/test/dpr_bert_top10_all.jsonl
 
 The first run is the reference. Writes <out>/<dataset>_analysis.md and <out>/<dataset>_per_query.csv.
@@ -18,14 +18,17 @@ import argparse
 import csv
 import json
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.stats import wilcoxon
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))  # project root, for `src` and the top-level scripts
+
 from src.evaluation.run_metrics import load_run
 
-ROOT_DIR = Path(__file__).resolve().parent
 
 STOPWORDS = set("""
 a about above after again against all am an and any are as at be because been before being below between both but by

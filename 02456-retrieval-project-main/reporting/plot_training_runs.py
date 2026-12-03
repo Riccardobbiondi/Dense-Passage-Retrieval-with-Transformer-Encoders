@@ -2,7 +2,7 @@
 Tables and figures for a set of DPR training runs (hyper-parameter sweep): training curves from history.json and
 retrieval results from the run files written by run_benchmark.py.
 
-    python plot_training_runs.py --ckpt-dir checkpoints2/dpr --runs-dir outputs/runs_ckpt2 \
+    python reporting/plot_training_runs.py --ckpt-dir checkpoints2/dpr --runs-dir outputs/runs_ckpt2 \
         --reference-runs outputs/runs --out outputs/figures/ckpt2
 
 Writes to --out:
@@ -17,6 +17,7 @@ import argparse
 import csv
 import json
 import os
+import sys
 from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
@@ -26,9 +27,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import yaml
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))  # project root, for `src` and the top-level scripts
+
 from src.evaluation.run_metrics import collect_runs
 
-ROOT_DIR = Path(__file__).resolve().parent
 
 # series colours
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]

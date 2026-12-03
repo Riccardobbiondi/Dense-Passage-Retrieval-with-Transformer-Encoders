@@ -2,9 +2,9 @@
 Attention maps of the DPR encoders on a query and its relevant passage. Query and passage are encoded
 separately, so each map is self-attention within one text.
 
-    python plot_attention.py                       # FiQA example from the BM25 vs DPR analysis
-    python plot_attention.py --query "How do I deduct home office expenses?"
-    python plot_attention.py --dataset squad --model "ours=checkpoints2/dpr/squad/run3_bs128_scale1/best.pt"
+    python reporting/plot_attention.py                       # FiQA example from the BM25 vs DPR analysis
+    python reporting/plot_attention.py --query "How do I deduct home office expenses?"
+    python reporting/plot_attention.py --dataset squad --model "ours=checkpoints2/dpr/squad/run3_bs128_scale1/best.pt"
 
 Default models: fine-tuned BERT, zero-shot BERT and our encoder trained from scratch.
 Figures go to outputs/figures/attention[/<dataset>].
@@ -13,6 +13,7 @@ Figures go to outputs/figures/attention[/<dataset>].
 import argparse
 import csv
 import os
+import sys
 from pathlib import Path
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
@@ -22,10 +23,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))  # project root, for `src` and the top-level scripts
+
 from run_benchmark import SPLITS
 from src.evaluation.run_metrics import load_run
 
-ROOT_DIR = Path(__file__).resolve().parent
 OUT_DIR = ROOT_DIR / "outputs" / "figures" / "attention"
 
 

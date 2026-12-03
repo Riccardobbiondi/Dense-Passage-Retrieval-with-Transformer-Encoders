@@ -2,12 +2,12 @@
 Quick CPU smoke test for the DPR training pipeline. 
 - Run from 02456-retrieval-project-main/:
 
-    python test_dpr.py                  # FiQA, from-default encoder
-    python test_dpr.py --dataset squad
-    python test_dpr.py --pooling mean   # also: max
-    python test_dpr.py --model bert     # pretrained backbone (a tiny 2-layer BERT by default, fast on CPU)
-    python test_dpr.py --model bert --pretrained-name bert-base-uncased   # the real BERT-base (slow on CPU)
-    python test_dpr.py --model modernbert                                 # ModernBERT-base (slow on CPU)
+    python test/test_dpr.py                  # FiQA, from-default encoder
+    python test/test_dpr.py --dataset squad
+    python test/test_dpr.py --pooling mean   # also: max
+    python test/test_dpr.py --model bert     # pretrained backbone (a tiny 2-layer BERT by default, fast on CPU)
+    python test/test_dpr.py --model bert --pretrained-name bert-base-uncased   # the real BERT-base (slow on CPU)
+    python test/test_dpr.py --model modernbert                                 # ModernBERT-base (slow on CPU)
 
 It checks that:
   1. the loss behaves (positive, decreases when the true pair gets a higher score),
@@ -22,13 +22,17 @@ The first run downloads the dataset into retrieval_data/ (FiQA's passage collect
 import argparse
 import os
 import random
+import sys
 from pathlib import Path
 
 import torch
 from datasets import Dataset
 from hydra import compose, initialize_config_dir
 
-from check_baseline import check_run
+ROOT_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT_DIR))  # project root, for `src` and the top-level scripts
+
+from src.evaluation.check_baseline import check_run
 from src.data_utils.corpus import get_queries
 from src.retrievers.dpr import DPR
 from src.retrievers.ranking import iter_ranking, save_run
@@ -36,7 +40,6 @@ from src.training.dataset import EVALUATION_SPLITS, UniqueInBatchSampler
 from src.training.loss import DPRLoss
 from training_pipeline import run_training
 
-ROOT_DIR = Path(__file__).resolve().parent
 # Official tiny BERT from Google (2 layers, hidden size 128, bert-base-uncased vocabulary): fast smoke tests on CPU
 TINY_BERT = "google/bert_uncased_L-2_H-128_A-2"
 

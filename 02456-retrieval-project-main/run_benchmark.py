@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 
-from check_baseline import check_run
+from src.evaluation.check_baseline import check_run
 from src.evaluation.run_metrics import collect_runs, table_rows, to_markdown
 from src.retrievers.ranking import iter_ranking, save_run
 

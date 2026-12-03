@@ -47,16 +47,22 @@ src/data_utils/          corpus, queries, dataset download
 src/retrievers/          TF-IDF, BM25, DPR, ranking and run files
 src/retrievers/models/   Transformer encoder from scratch, pretrained encoder wrapper
 src/training/            DPR training data, loss, trainer
-src/evaluation/          metrics, run_metrics (tables from run files), vector_index
-test/                    unit tests
+src/evaluation/          metrics, run_metrics (tables from run files), check_baseline, vector_index
 
 training_pipeline.py     train DPR
 run_benchmark.py         run every method on the full corpus, save run files, print the results table
-make_tables.py           LaTeX tables for the report
-analyze_lexical_vs_dense.py   per-query BM25 vs DPR analysis
-plot_training_runs.py    training curves and sweep results
-plot_attention.py        attention maps
-text_heatmap.py          attention over the words of a query/passage
+export_baseline.py       TF-IDF and BM25 run files only
+main.py                  TF-IDF recall example (Hydra)
+
+reporting/
+  make_tables.py               LaTeX tables for the report
+  analyze_lexical_vs_dense.py  per-query BM25 vs DPR analysis
+  plot_training_runs.py        training curves and sweep results
+  plot_attention.py            attention maps
+  text_heatmap.py              attention over the words of a query/passage
+
+results/                 results table of the main runs (markdown + CSV)
+test/                    unit tests and smoke tests
 ```
 
 Generated files go to `retrieval_data/`, `checkpoints/` and `outputs/`. These folders are not tracked by git.
@@ -122,10 +128,10 @@ corpus.
 
 ```bash
 # markdown + CSV, from the run files already on disk
-python -m src.evaluation.run_metrics outputs/runs --md results.md --csv results.csv
+python -m src.evaluation.run_metrics outputs/runs --md results/results.md --csv results/results.csv
 
 # LaTeX, for the report
-python make_tables.py outputs/runs --out report/sections/results_tables.tex
+python reporting/make_tables.py outputs/runs --out report/sections/results_tables.tex
 ```
 
 ### 3.5 BM25 vs DPR analysis
@@ -133,7 +139,7 @@ python make_tables.py outputs/runs --out report/sections/results_tables.tex
 The first run file is the reference:
 
 ```bash
-python analyze_lexical_vs_dense.py outputs/runs/fiqa/test/bm25_top10_all.jsonl \
+python reporting/analyze_lexical_vs_dense.py outputs/runs/fiqa/test/bm25_top10_all.jsonl \
     outputs/runs/fiqa/test/dpr_default_top10_all.jsonl outputs/runs/fiqa/test/dpr_bert_top10_all.jsonl
 ```
 
@@ -148,16 +154,16 @@ It writes `outputs/analysis/<dataset>_analysis.md` and `<dataset>_per_query.csv`
 
 ```bash
 # training curves and results of a set of training runs (e.g. a hyper-parameter sweep)
-python plot_training_runs.py --ckpt-dir checkpoints/dpr --runs-dir outputs/runs --out outputs/figures/training
+python reporting/plot_training_runs.py --ckpt-dir checkpoints/dpr --runs-dir outputs/runs --out outputs/figures/training
 
 # attention maps (default: FiQA example, fine-tuned BERT vs zero-shot BERT vs our encoder)
-python plot_attention.py
-python plot_attention.py --query "How do I deduct home office expenses?"
-python plot_attention.py --dataset squad --model "ours=checkpoints/dpr/squad/default_mean/best.pt" \
+python reporting/plot_attention.py
+python reporting/plot_attention.py --query "How do I deduct home office expenses?"
+python reporting/plot_attention.py --dataset squad --model "ours=checkpoints/dpr/squad/default_mean/best.pt" \
     --model "bert=checkpoints/dpr/squad/bert_cls/best.pt"
 
 # the same attention shown as coloured words (HTML + PNG)
-python text_heatmap.py --drop-punct
+python reporting/text_heatmap.py --drop-punct
 ```
 
 Figures go to `outputs/figures/`.
@@ -165,6 +171,6 @@ Figures go to `outputs/figures/`.
 ## 4. Tests
 
 ```bash
-python -m pytest test       # metrics, run files, benchmark harness, vector index
-python test_dpr.py          # DPR training/retrieval smoke test on CPU (downloads FiQA the first time)
+python -m pytest test       # metrics, run files, benchmark harness, vector index, encoder
+python test/test_dpr.py     # DPR training/retrieval smoke test on CPU (downloads FiQA the first time)
 ```

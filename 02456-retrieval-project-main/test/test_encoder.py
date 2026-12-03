@@ -5,7 +5,11 @@ from math import sqrt
 from math import log
 import matplotlib.pyplot as plt
 import seaborn as sns
-import encoder
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.retrievers.models import encoder
 import numpy as np
 
 def plot_positional_encoding(x, d_model, max_len=1000, dropout=0.0):
