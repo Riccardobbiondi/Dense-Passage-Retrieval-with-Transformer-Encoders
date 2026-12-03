@@ -1,6 +1,0 @@
-hydra-core
-transformers
-torch
-datasets
-scipy
-.

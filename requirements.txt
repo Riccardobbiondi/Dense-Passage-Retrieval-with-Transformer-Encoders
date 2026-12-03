@@ -1,0 +1,14 @@
+# Install PyTorch first if you want GPU support (see README), then: pip install -r requirements.txt
+torch
+transformers
+datasets
+hydra-core
+omegaconf
+numpy
+scipy
+matplotlib
+pyyaml
+
+# tests (seaborn: src/retrievers/models/test_encoder.py)
+pytest
+seaborn
