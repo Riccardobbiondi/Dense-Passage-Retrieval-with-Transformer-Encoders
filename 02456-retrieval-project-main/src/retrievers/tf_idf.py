@@ -13,9 +13,6 @@ from collections import Counter
 from math import log
 
 
-
-
-
 class TFIDF(Retriever):
     def __init__(self, documents: list[dict] = None, index_path: str = None) -> None:
         super(TFIDF, self).__init__(documents, index_path)
@@ -40,7 +37,6 @@ class TFIDF(Retriever):
         Remove unwanted characters from text and lowercase
         """
         output = re.findall(r'[^\W_]+', text.lower())
-
         return output
         
     def GetQueryVocabulary(self, query: str) -> list[str]:
@@ -48,7 +44,6 @@ class TFIDF(Retriever):
         Returns all unique words in a query
         """
         output = list(dict.fromkeys(self.PreprocessText(query)))
-
         return output
 
     def GetDocumentVocabulary(self, document: Document) -> list[str]:
@@ -62,9 +57,7 @@ class TFIDF(Retriever):
         """
         Returns all unique words in ALL documents.
         """
-
         corpus_vocabulary = set(self.df)
-
         return corpus_vocabulary
 
     def GetDocumentFrequencies(self) -> dict[str, int]:
@@ -114,10 +107,8 @@ class TFIDF(Retriever):
         """
         Returns a n_documents x n_terms matrix whose element (i, j) is the td-idf score of the j'th term in the i'th document.
         """
-        # Create a mapping from terms to indices
         self.term_to_index = {term: idx for idx, term in enumerate(self.corpus_vocabulary)}
 
-        # Initialize a sparse matrix
         n_documents = len(self.index.GetDocuments())
         n_terms = len(self.corpus_vocabulary)
         tfidf_matrix = lil_matrix((n_documents, n_terms), dtype=np.float32)
@@ -131,7 +122,7 @@ class TFIDF(Retriever):
                     term_idx = self.term_to_index[term]
                     tfidf_matrix[doc_idx, term_idx] = weight
             
-        return tfidf_matrix.tocsr()   # Convert to CSR format for efficient row slicing
+        return tfidf_matrix.tocsr()   
     
     def QueryToVector(self, queries: list[str]):
         """ 
@@ -156,9 +147,7 @@ class TFIDF(Retriever):
             Returns a 2D numpy array of scores for each document given the queries. 
             Each row corresponds to a query and each column corresponds to a document.
         """
-        # Create a vector containing the term frequencies for each query
-        query_vectors = self.QueryToVector(queries) # n_queries x vocab size
-        # Each occurrence of a term in the query adds a contribution to the score
-        scores = query_vectors.dot(self.tfidf_matrix.T).toarray() # n_queries x n_documents
+        query_vectors = self.QueryToVector(queries)                     # n_queries x vocab size
+        scores = query_vectors.dot(self.tfidf_matrix.T).toarray()       # n_queries x n_documents
         return scores
     

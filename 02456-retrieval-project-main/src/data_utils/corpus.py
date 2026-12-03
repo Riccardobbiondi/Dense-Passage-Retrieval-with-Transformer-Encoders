@@ -13,15 +13,10 @@ from src.data_utils.download_retrieval_datasets import (
     get_squad_dataset
 )
 
-
 from src.data_utils.query import Query
 
 
 def build_passage_catalog(dataset_name, texts):
-
-    # Create a catalog with unique document id for each passage in the dataset
-    # Two dictionaries: one mapping id to text and the other text to id
-    # Useful for retrieval tasks in both directions
 
     id_to_text = {}
     text_to_id = {}
@@ -36,9 +31,6 @@ def build_passage_catalog(dataset_name, texts):
     return id_to_text, text_to_id
 
 def make_query(dataset_name, split, row_number, row_content, text_to_id):
-    # Map a query to its relevant passage(s) in the catalog, using the text_to_id mapping
-
-    # Load data and identify the column containing the relevant passages
     if dataset_name == 'fiqa':
         query_id = f"fiqa-{split}-{row_number}"
         query_text = row_content['ground_truths']
@@ -107,7 +99,7 @@ class Corpus:
         for split, table in raw.items():
             prepared = self.__prepare_split(split, table, text_to_id, source_column)
             self.ds[split] = prepared
-            self.skipped_queries[split] = len(table) - len(prepared)    # Track how many queries were skipped
+            self.skipped_queries[split] = len(table) - len(prepared)    
 
         
 
@@ -126,7 +118,6 @@ class Corpus:
     @property
     def all_documents(self):
         # Return one row for each passage as expected by the retrieval model, with the text and document_id columns 
-
         return Dataset.from_dict({
             'text': [[text] for text in self.passages.values()],
             'document_id': [[doc_id] for doc_id in self.passages],
@@ -136,9 +127,6 @@ class Corpus:
 
 
     def __prepare_split(self, split, table, text_to_id, source_column):
-        # Prepare a split of the dataset by mapping queries to their relevant passages in the catalog
-        # Keep the original row number in the dataset to keep the selected questions aligned with their passage ids
-
         kept_rows = []
         query_ids = []
         document_ids = []
@@ -166,13 +154,10 @@ class Corpus:
         return prepared
         
 
-
 def get_passages(corpus: Corpus) -> dict[str, str]:
-    # Return the passages catalog mapping id to text
     return corpus.passages
 
 def get_queries(corpus: Corpus, split: str) -> list[Query]:
-    # Return the list of queries for a given split 
     if split not in corpus.ds:
         raise ValueError(f"Split {split} not found in dataset. Available splits: {list(corpus.ds)}")
 

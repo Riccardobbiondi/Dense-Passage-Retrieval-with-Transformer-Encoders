@@ -1,13 +1,11 @@
-# Check a saved top-k run for a dataset and split and summarize the retrieved results.
-
+""" 
+Check a saved top-k run for a dataset and split and summarize the retrieved results.
+"""
 import json
 from pathlib import Path
 from math import isfinite
 
 def check_run(path, queries, passages):
-    # Validate a saved retrieval run and summarize the result averaged over queries
-    # Raise an error if the saved rankings differ from the evaluation data
-
     found = 0
     precision = 0.0
     recall = 0.0
@@ -17,11 +15,11 @@ def check_run(path, queries, passages):
     with path.open(encoding="utf-8") as stream:
         meta = json.loads(next(stream))
         k = meta["k"]
-        tot = len(queries)
-        if meta["type"] != "metadata" or meta["query_count"] != tot or meta["document_count"] != len(passages):
+        n_queries = len(queries)
+        if meta["type"] != "metadata" or meta["query_count"] != n_queries or meta["document_count"] != len(passages):
             raise ValueError(f"Run file {path} has invalid metadata: {meta}")
 
-        if tot == 0 or k < 1:
+        if n_queries == 0 or k < 1:
             raise ValueError(f"Empty evaluation or invalid k in run file {path}")
 
         for query, line in zip(queries, stream, strict=True):
@@ -33,7 +31,6 @@ def check_run(path, queries, passages):
             ids = [hit["document_id"] for hit in hits]
             scores = [hit["score"] for hit in hits]
             ranks = [hit["rank"] for hit in hits]
-
 
             if len(hits) != min(k, len(passages)) or len(set(ids)) != len(ids):
                 raise ValueError(f"Run file {path} has invalid number of unique hits, {len(hits)}, for query {query.id}")
@@ -67,8 +64,8 @@ def check_run(path, queries, passages):
 
     print(
         f"Run file {path} summary: "
-        f"OK {meta['dataset']}/{meta['split']} {meta['method']} | {tot} queries |"
-        f"found {found}/{tot} queries with at least one relevant document in the top {k}, "
-        f"precision: {precision/tot:.4f}, recall: {recall/tot:.4f}, "
-        f"MRR: {mrr/tot:.4f}, MRR@{k}: {mrr_at_k/tot:.4f}"
+        f"OK {meta['dataset']}/{meta['split']} {meta['method']} | {n_queries} queries |"
+        f"found {found}/{n_queries} queries with at least one relevant document in the top {k}, "
+        f"precision: {precision/n_queries:.4f}, recall: {recall/n_queries:.4f}, "
+        f"MRR: {mrr/n_queries:.4f}, MRR@{k}: {mrr_at_k/n_queries:.4f}"
     )

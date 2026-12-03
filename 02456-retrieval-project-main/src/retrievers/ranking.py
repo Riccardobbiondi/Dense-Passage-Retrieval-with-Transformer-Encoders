@@ -8,16 +8,11 @@ The results are saved in a JSONL file, with the first line containing metadata a
 from pathlib import Path
 import json
 from tempfile import NamedTemporaryFile
-
 import numpy as np
 from src.data_utils.query import Query
 from src.retrievers.base_retriever import Retriever
 
-
 def iter_ranking(model: Retriever, queries: list[Query], k: int, batch_size: int = 32):
-    # Rank the corpus for each query and yield the top k passages with their scores 
-    # and the rank of the first relevant passage (if any)
-
     if k < 1 or batch_size < 1:
         raise ValueError("k and batch_size must be positive integers.")
 
@@ -41,18 +36,13 @@ def iter_ranking(model: Retriever, queries: list[Query], k: int, batch_size: int
             yield query, hits, first
 
 def rank_queries(model: Retriever, queries: list[Query], k: int) -> dict[str, list[tuple[str, float]]]:
-    # Rank passages for eachqueries and return the top k passages for each one as 
-    # document id and score pairs, keyed by query id.
-    
-    results = {}
-    for query, hits, first in iter_ranking(model, queries, k):
-        results[query.id] = hits
-    return results
+    return {
+        query.id: hits for query, hits, _ in iter_ranking(model, queries, k)
+        }
 
 def save_run(path: Path, metadata: dict, rankings) -> None:
-    # Save the rankings to a file in JSONL format, with metadata as the first line.
-
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Replace the previous run only after all rows have been written
     temp = NamedTemporaryFile(mode="w", encoding="utf-8", delete=False, dir=path.parent)
     temp_path = Path(temp.name)
     try:

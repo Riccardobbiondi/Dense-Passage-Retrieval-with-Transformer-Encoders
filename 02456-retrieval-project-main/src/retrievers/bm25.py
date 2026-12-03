@@ -2,16 +2,8 @@
 Implementation of a BM25 retriever for information retrieval tasks. 
 """
 
-
 from math import log
-
 from src.retrievers.tf_idf import TFIDF
-
-
-# For the BM25 implementation, we will inherit the structure from the TFIDF class:
-# tokenizer, vocabulary and query vectorization methods will be reused. 
-# We will override the document weighting method to implement the BM25 scoring function, 
-# which takes into account term frequency, document length, and inverse document frequency.
 
 
 class BM25(TFIDF):
@@ -29,7 +21,6 @@ class BM25(TFIDF):
         """ 
         Return the total number of terms in each document and the average document length.
         """
-
         document_lengths = {}
         average_document_length = 0
         for document in self.index.GetDocuments():
@@ -52,7 +43,6 @@ class BM25(TFIDF):
         """
         Compute the BM25 weights for a document given its term counts.
         """
-        # Initialize the weights dictionary
         weights = {}
 
         if not counts:
